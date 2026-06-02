@@ -1,5 +1,5 @@
 ---
-title: "Connect Pentest Swarm AI as an MCP Server"
+title: "Pentestswarm MCP Server for Claude Desktop and Cursor"
 sidebarTitle: "MCP Integration"
 description: "Run pentestswarm as an MCP server to expose pentest tools to Claude Desktop, Cursor, or any MCP-compatible AI client via stdio transport."
 ---
@@ -67,11 +67,11 @@ The following tools are registered by `RegisterDefaultTools` in `internal/mcp/to
 
 | Tool name | Description | Required inputs |
 |---|---|---|
-| `scan_target` | Start a full autonomous penetration test against a target. Returns the findings summary when complete. | `target` (string), `scope` (string) |
-| `quick_recon` | Run reconnaissance only — returns the discovered attack surface: subdomains, ports, services, technologies. | `target` (string) |
-| `explain_finding` | Explain a security vulnerability in plain English, tailored to a specified audience. | `description` (string) |
+| `scan_target` | Start a full autonomous penetration test against a target. Returns findings summary when complete. | `target` (string), `scope` (string) |
+| `quick_recon` | Run reconnaissance only against a target, returning the discovered attack surface (subdomains, ports, services, technologies). | `target` (string) |
+| `explain_finding` | Explain a security vulnerability in plain English, tailored to the specified audience. | `description` (string) |
 | `campaign_status` | Get the current status of a running penetration test campaign. | `campaign_id` (string) |
-| `list_tools` | List all available security scanning tools and their current status. | _(none)_ |
+| `list_tools` | List all available security scanning tools and their status. | _(none)_ |
 
 ### Tool schemas
 

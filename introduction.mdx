@@ -18,14 +18,14 @@ Pentest Swarm AI is an open-source, autonomous penetration testing CLI built in 
   <Card title="Swarm Intelligence, Not a Pipeline" icon="diagram-project">
     Agents coordinate through a **stigmergic blackboard** — each agent's writes influence other agents' behavior. There is no central planner. A recon finding wakes the classifier; a high-severity classification wakes the exploit agent; exploit results feed back into the board and wake the report agent. Order emerges from blackboard state, not a prescribed sequence.
   </Card>
-  <Card title="8 Native Security Tools" icon="wrench">
-    The tool coordinator runs **subfinder, httpx, nuclei, naabu, katana, dnsx, gau, and nmap** concurrently against a target. Every tool adapter is scope-guarded, missing binaries are gracefully skipped, and results stream back to the blackboard as each tool finishes. No external orchestration layer required.
+  <Card title="15 Native Security Tools" icon="wrench">
+    The tool coordinator runs **subfinder, httpx, nuclei, naabu, katana, dnsx, gau, nmap, sqlmap, ffuf, gobuster, trufflehog, gitleaks, semgrep, and amass** concurrently against a target. Every tool adapter is scope-guarded, missing binaries are gracefully skipped, and results stream back to the blackboard as each tool finishes. No external orchestration layer required.
   </Card>
   <Card title="Multi-LLM Support" icon="brain">
     All agents inherit from a single provider config. Set one key and the entire swarm works. Supported providers are **Claude** (default — best quality, prompt caching enabled), **Ollama** (100% local, air-gapped), **LM Studio** (local with GUI model management), and any **OpenAI-compatible endpoint** — Together AI, DeepSeek, Groq, and more — via the `openai` provider type.
   </Card>
   <Card title="Multiple Engagement Modes" icon="crosshairs">
-    Five community **swarm playbooks** ship out of the box: `bug-bounty`, `external-asm`, `ci-cd-security`, `internal-network`, and `ctf-solver`. Run any playbook with `pentestswarm playbook run <name> --target <target>`, or launch a freeform swarm scan with `pentestswarm scan <target> --swarm`.
+    Five community **swarm playbooks** ship out of the box: `bug-bounty`, `external-asm`, `ci-cd`, `internal-network`, and `ctf-solver`. Run any playbook with `pentestswarm playbook run <name> --target <target>`, or launch a freeform swarm scan with `pentestswarm scan <target> --swarm`.
   </Card>
 </CardGroup>
 
@@ -47,7 +47,7 @@ For a deep dive into the blackboard schema, pheromone decay math, and agent trig
 | Security Tools | **subfinder · httpx · nuclei · naabu · katana · dnsx · gau · nmap** | ProjectDiscovery Go libs + nmap subprocess |
 | Blackboard | **Postgres 16 + pgvector** | Transactional writes, vector similarity, pheromone decay in SQL |
 | Cache | **Redis 7** | Rate limiting, session state |
-| Dashboard | **Next.js 15** | Dark-first, chart-heavy live campaign view |
+| Dashboard | **Next.js 15 + shadcn/ui + tremor** | Dark-first, chart-heavy live campaign view |
 | MCP | **JSON-RPC stdio** | Claude Desktop + Cursor integration |
 
 ## Security tools wired in
@@ -64,6 +64,13 @@ The tool coordinator (`internal/tools/coordinator.go`) registers all built-in to
 | **dnsx** | DNS resolution and record enumeration for discovered subdomains |
 | **gau** | Passive URL discovery from AlienVault OTX, Wayback Machine, and Common Crawl |
 | **nmap** | Network and service fingerprinting via XML-parsed subprocess; scope-validated before every invocation |
+| **sqlmap** | SQL injection testing and exploitation |
+| **ffuf** | Fast HTTP fuzzer for content discovery and parameter brute-forcing |
+| **gobuster** | Directory, DNS, and virtual-host brute-forcing |
+| **trufflehog** | Secret scanning across code, commits, and filesystems |
+| **gitleaks** | Git repository leak detection for secrets and credentials |
+| **semgrep** | Static analysis for code-level vulnerability patterns |
+| **amass** | In-depth DNS enumeration and attack surface mapping |
 
 ## Project status
 

@@ -61,12 +61,12 @@ pentestswarm playbook list
   NAME                          PHASES  TAGS
   ──────────────────────────────────────────────────
   Bug Bounty Swarm              4       [bug-bounty, external, web, recon, active]
-  OWASP Top 10                  5       [owasp, web]
-  External ASM                  3       [asm, external]
-  CI/CD Security Audit          4       [ci-cd, devops]
-  Internal Network              3       [internal, network]
-  CTF Solver                    3       [ctf]
-  API Security                  4       [api, web]
+  OWASP Top 10 Assessment       4       [web, owasp, comprehensive]
+  External Attack Surface Mon.  5       [asm, external, monitoring, passive-first]
+  CI/CD Security Swarm          4       [ci, cd, sast, secrets, sbom, sarif]
+  Internal Network Swarm        3       [internal, network, authorized-only, high-risk]
+  CTF Solver Swarm              4       [ctf, htb, thm, benchmark, autonomous]
+  API Security Assessment       2       [api, rest, graphql]
 ```
 
 ---
@@ -147,12 +147,12 @@ The following playbooks ship in the `./playbooks/` directory:
 | Name | File | Phases | Tags |
 |---|---|---|---|
 | Bug Bounty Swarm | `bug-bounty.yaml` | 4 | bug-bounty, external, web, recon, active |
-| OWASP Top 10 | `owasp-top10.yaml` | 5 | owasp, web |
-| External ASM | `external-asm.yaml` | 3 | asm, external |
-| CI/CD Security | `ci-cd-security.yaml` | 4 | ci-cd, devops |
-| Internal Network | `internal-network.yaml` | 3 | internal, network |
-| CTF Solver | `ctf-solver.yaml` | 3 | ctf |
-| API Security | `api-security.yaml` | 4 | api, web |
+| OWASP Top 10 Assessment | `owasp-top10.yaml` | 4 | web, owasp, comprehensive |
+| External Attack Surface Monitoring | `external-asm.yaml` | 5 | asm, external, monitoring, passive-first |
+| CI/CD Security Swarm | `ci-cd-security.yaml` | 4 | ci, cd, sast, secrets, sbom, sarif |
+| Internal Network Swarm | `internal-network.yaml` | 3 | internal, network, authorized-only, high-risk |
+| CTF Solver Swarm | `ctf-solver.yaml` | 4 | ctf, htb, thm, benchmark, autonomous |
+| API Security Assessment | `api-security.yaml` | 2 | api, rest, graphql |
 
 ### Bug Bounty Swarm playbook — phase breakdown
 

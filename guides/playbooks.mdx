@@ -1,14 +1,14 @@
 ---
-title: "Creating and Running Pentest Playbooks"
+title: "Creating and Running Automated Pentest Playbook Files"
 sidebarTitle: "Playbooks"
 description: "Playbooks are YAML files that define multi-phase attack scenarios. Run built-in playbooks or author your own using the pentestswarm playbook commands."
 ---
 
-Playbooks are YAML files that define structured, multi-phase attack campaigns. Each playbook names a sequence of phases, the security tools that run in each phase, the options passed to those tools, and a `post_analysis` prompt that instructs the LLM how to interpret the tool output. The `PlaybookRunner` translates the playbook into a campaign objective and hands it to the swarm engine — which means playbooks are fully compatible with the stigmergic scheduler, `--swarm`, and all other campaign flags.
+Playbooks are YAML files that define structured, multi-phase attack campaigns. Each playbook names a sequence of phases, the security tools that run in each phase, the options passed to those tools, and a `post_analysis` prompt that instructs the LLM how to interpret the tool output. The `PlaybookRunner` translates the playbook into a campaign objective and hands it to the swarm engine for execution.
 
 ## Built-in playbooks
 
-Six playbooks ship with Pentest Swarm AI, covering the most common engagement types:
+Seven playbooks ship with Pentest Swarm AI, covering the most common engagement types:
 
 | Playbook | Tags | Description |
 |---|---|---|
@@ -18,6 +18,7 @@ Six playbooks ship with Pentest Swarm AI, covering the most common engagement ty
 | `ci-cd-security` | `ci`, `cd`, `sast`, `secrets`, `sbom`, `sarif` | Source-side security for CI: gitleaks + trufflehog secret scanning, semgrep SAST, dependency audit. Emits SARIF; zero network traffic to production. |
 | `internal-network` | `internal`, `network`, `authorized-only`, `high-risk` | Authorized internal network pentest: CIDR sweep → service enumeration → optional Metasploit post-exploitation. Requires a signed scope file; cleanup always registered. |
 | `ctf-solver` | `ctf`, `htb`, `thm`, `benchmark`, `autonomous` | Autonomous CTF machine solver: enumerate → initial foothold → privilege escalation → flag collection → writeup. Retired machines only by default. |
+| `api-security` | `api`, `rest`, `graphql` | Focused REST and GraphQL API assessment: endpoint discovery via katana and gau, then nuclei checks for broken auth, BOLA/IDOR, mass assignment, and excessive data exposure. |
 
 ## Running a playbook
 
@@ -25,32 +26,20 @@ Six playbooks ship with Pentest Swarm AI, covering the most common engagement ty
 pentestswarm playbook run bug-bounty --target example.com
 ```
 
-Pass variables with `--var key=value`. Variables marked `required: true` in the playbook YAML must be provided; variables with defaults are optional:
+Provide the playbook name (resolved from the `./playbooks/` directory) or a direct file path, and supply `--target`. The runner resolves variable defaults, builds a campaign objective from the phase names and `post_analysis` prompts, and starts the campaign engine:
 
 ```bash
-pentestswarm playbook run bug-bounty \
-  --target example.com \
-  --var program_slug=shopify
+pentestswarm playbook run internal-network --target 10.0.0.1
 
-pentestswarm playbook run internal-network \
-  --target 10.0.0.1 \
-  --var scope_file=./signed-scope.yaml \
-  --var cidr=10.0.0.0/24 \
-  --var post_exploitation=read-only
+pentestswarm playbook run ctf-solver --target 10.10.10.1
 
-pentestswarm playbook run ctf-solver \
-  --target 10.10.10.1 \
-  --var target_ip=10.10.10.1 \
-  --var difficulty=hard
+pentestswarm playbook run owasp-top10 --target example.com
 ```
 
-The runner resolves variables (filling defaults for unset optional vars), builds a campaign objective from the phase names and `post_analysis` prompts, and starts the campaign engine. All normal scan flags apply:
+Local paths are also accepted:
 
 ```bash
-pentestswarm playbook run owasp-top10 \
-  --target example.com \
-  --swarm \
-  --follow
+pentestswarm playbook run ./playbooks/bug-bounty.yaml --target example.com
 ```
 
 ## Playbook YAML structure
@@ -78,7 +67,6 @@ variables:
     type: string       # string | int | bool | list | secret
     required: true     # if true, runner errors without a value (no default)
     default: ""        # mutually exclusive with required: true
-    description: ""    # shown in 'pentestswarm playbook run --help'
 
 # --- Phases ---
 phases:
@@ -183,10 +171,7 @@ phases:
 Run it:
 
 ```bash
-pentestswarm playbook run owasp-top10 \
-  --target example.com \
-  --var target_domain=example.com \
-  --swarm --follow
+pentestswarm playbook run owasp-top10 --target example.com
 ```
 
 ## Authoring your own playbook
@@ -270,9 +255,7 @@ Exit code `0` = valid, `1` = errors found.
 ### Run it
 
 ```bash
-pentestswarm playbook run ./my-playbook.yaml \
-  --target example.com \
-  --var target_domain=example.com
+pentestswarm playbook run ./my-playbook.yaml --target example.com
 ```
 
 Local paths and playbook names are both accepted. The runner searches `./playbooks/` and the system playbook directory for named playbooks.
@@ -286,6 +269,7 @@ These are the tool names the current binary recognises in phase `tools[].name`:
 | Tool | What it does |
 |---|---|
 | `subfinder` | Passive subdomain discovery via DNS sources and APIs |
+| `amass` | Deeper OSINT and ASM subdomain discovery; passive mode by default |
 | `httpx` | HTTP probing: status codes, tech detection, TLS info, response bodies |
 | `nuclei` | Template-based vulnerability scanning (ProjectDiscovery templates) |
 | `naabu` | Fast port scanning with rate control |
@@ -293,13 +277,14 @@ These are the tool names the current binary recognises in phase `tools[].name`:
 | `dnsx` | DNS resolution, reverse lookups, A/AAAA/CNAME enumeration |
 | `gau` | Fetch known URLs from Wayback Machine and Common Crawl |
 | `nmap` | Network port scanning and service/version fingerprinting |
+| `ffuf` | Content discovery and parameter fuzzing with FUZZ keyword |
+| `gobuster` | Directory and DNS enumeration |
 | `sqlmap` | Automated SQL injection detection and exploitation |
-| `metasploit` | Post-exploitation framework (opt-in; requires cleanup registration) |
 | `semgrep` | Static analysis — SAST and supply-chain audit |
 | `gitleaks` | Secret scanning in git history |
 | `trufflehog` | Verified secret detection in commits and file systems |
 
-Tools outside this list generate a validation warning but are not rejected — they may be custom tool definitions loaded from your `plugins/` directory at runtime.
+Tools outside this list (e.g. `metasploit`, `dalfox`) generate a validation warning but are not rejected — they may be custom tool definitions loaded from your `plugins/` directory at runtime.
 
 <Tip>
 Add meaningful `tags` to every playbook you author. Tags are used by `pentestswarm playbook list --tag web` to filter the playbook catalog and make playbooks discoverable to teammates and the community. Use existing tag vocabulary (`web`, `network`, `internal`, `asm`, `ctf`, `ci`, `api`, `graphql`, `cloud`) where possible, and introduce new tags sparingly.

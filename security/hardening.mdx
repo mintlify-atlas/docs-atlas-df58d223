@@ -1,7 +1,7 @@
 ---
 title: "Swarm Security: Defending Against Memory-Injection"
 sidebarTitle: "Hardening"
-description: "Four-layer defense against MINJA and MemoryGraft memory-injection attacks: pheromone clamping, Ed25519 provenance signing, heuristic detection, and rate limiting."
+description: "Four-layer defense against MINJA and MemoryGraft attacks: pheromone clamping, Ed25519 provenance signing, heuristic detection, and per-agent rate limiting."
 ---
 
 Pentest Swarm AI is a multi-agent system where every agent reads and writes a shared blackboard. That architecture — many writers, many readers, one piece of shared state — is exactly the structure that memory-injection attacks target. Two recent papers formalize the threat: **MINJA** (arXiv:2503.03704) shows that an attacker who can write to an agent's memory can inject payloads that bias downstream reasoning, causing agents to retrieve injected findings as if they were legitimate. **MemoryGraft** (arXiv:2512.16962) extends this with variants where the attacker plants artefacts that look like high-confidence findings, drowning real signal in noise. Because the swarm's blackboard is designed to bias agent reasoning toward interesting findings, it is an inherently attractive attack surface — and the output (a vulnerability report submitted to a bug bounty platform) is high-value enough to be worth poisoning.
@@ -181,7 +181,7 @@ var expectedAuthors = map[blackboard.FindingType]map[string]bool{
 
 **Attack:** an agent writes findings that wake itself, creating a tight feedback loop that saturates the LLM provider within seconds — even without malicious intent.
 
-**Defense:** `swarm.WithAgentRateLimit(agentName, perSec, burst)` installs a token-bucket limiter at the dispatch boundary. The scheduler calls `lim.Take(ctx)` before dispatching each finding to an agent. This is not at the write boundary — any agent can write whatever it wants (subject to layers 1–3). The rate limit only governs how fast the scheduler drains that agent's queue.
+**Defense:** `ratelimit.New(perSecond, burst float64)` builds a token-bucket limiter that the scheduler installs at the dispatch boundary. The scheduler calls `lim.Take(ctx)` before dispatching each finding to an agent. This is not at the write boundary — any agent can write whatever it wants (subject to layers 1–3). The rate limit only governs how fast the scheduler drains that agent's queue.
 
 The limiter is implemented without external dependencies — ~50 lines of Go — because `golang.org/x/time/rate` was considered and rejected to keep `go.mod` minimal:
 

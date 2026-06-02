@@ -1,7 +1,7 @@
 ---
-title: "Integrate Pentest Swarm AI into GitHub Actions CI"
+title: "Run Pentest Swarm AI in GitHub Actions CI Workflows"
 sidebarTitle: "GitHub Actions"
-description: "Run automated pentest scans in GitHub Actions workflows. Findings emit as SARIF for the GitHub Security tab, and jobs fail on configurable severity thresholds."
+description: "Run automated pentest scans in GitHub Actions. Findings emit as SARIF for the GitHub Security tab, and jobs fail on configurable severity thresholds."
 ---
 
 The official Pentest Swarm AI GitHub Action installs the `pentestswarm` binary, runs a scan against a configured target, and emits both a Markdown report and a SARIF file. SARIF output flows directly into **GitHub Code Scanning** — findings appear in the repository's Security tab, are annotated on pull requests, and can be tracked over time. Job exit codes are controlled by a configurable severity threshold so pipelines fail automatically when high-severity issues are found.

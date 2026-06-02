@@ -1,7 +1,7 @@
 ---
-title: "Autonomous CTF Solving with Pentest Swarm AI"
+title: "Autonomous CTF Solving and Flag Capture with Pentest Swarm"
 sidebarTitle: "CTF Mode"
-description: "Deploy the swarm to autonomously solve HackTheBox or TryHackMe machines. The CTF solver pursues flags using recon, privilege escalation, and writeup generation."
+description: "Deploy the swarm to autonomously solve HackTheBox or TryHackMe machines. The CTF solver pursues flags using recon and privilege escalation chains."
 ---
 
 CTF mode deploys the swarm against a single machine IP with one goal: capture all flags. The solver iterates through enumeration, initial foothold, privilege escalation, and flag collection — generating a structured writeup at the end. It is designed for retired HackTheBox machines, TryHackMe rooms, and personal lab targets where you have explicit access.
@@ -174,10 +174,7 @@ phases:
 Run the playbook directly against an IP:
 
 ```bash
-pentestswarm playbook run ctf-solver \
-  --target 10.10.10.1 \
-  --var target_ip=10.10.10.1 \
-  --var difficulty=medium
+pentestswarm playbook run ctf-solver --target 10.10.10.1
 ```
 
 ## CTF-specific behaviours

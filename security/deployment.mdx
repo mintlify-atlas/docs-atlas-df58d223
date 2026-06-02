@@ -1,7 +1,7 @@
 ---
 title: "Deploying Pentest Swarm AI with Docker and Postgres"
 sidebarTitle: "Deployment"
-description: "Deploy pentestswarm using Docker Compose with Postgres 16, pgvector, and Redis 7. Covers environment setup, database migrations, and production configuration."
+description: "Deploy Pentest Swarm AI with Docker Compose, Postgres 16 pgvector, and Redis 7. Covers environment variables, database migrations, and production setup."
 ---
 
 Pentest Swarm AI ships as a statically-linked Go binary that can run as a bare CLI, a long-lived API server, or a containerized service. For anything beyond a single laptop session — CI/CD pipelines, shared red-team infrastructure, continuous ASM runs — Docker Compose is the recommended deployment path. The stack requires three services: the `pentestswarm` application, Postgres 16 with the `pgvector` extension (for the stigmergic blackboard and vector similarity search), and Redis 7 (for rate limiting and session state). An optional Ollama service is included for fully-local LLM inference.

@@ -314,9 +314,9 @@ logging:
     Prefer environment variables for credentials — see the [environment variables table](#environment-variables) below:
 
     ```bash
-    export HACKERONE_API_TOKEN=...
-    export BUGCROWD_API_TOKEN=...
-    export INTIGRITI_API_TOKEN=...
+    export PENTESTSWARM_BUGBOUNTY_HACKERONE_API_KEY=...
+    export PENTESTSWARM_BUGBOUNTY_HACKERONE_USERNAME=...
+    export PENTESTSWARM_BUGBOUNTY_BUGCROWD_API_KEY=...
     ```
   </Accordion>
 
@@ -362,9 +362,9 @@ Environment variables take precedence over the config file. All YAML keys map to
 | `PENTESTSWARM_ORCHESTRATOR_PROVIDER` | `orchestrator.provider` | Override the LLM provider at runtime |
 | `PENTESTSWARM_ORCHESTRATOR_MODEL` | `orchestrator.model` | Override the model name at runtime |
 | `PENTESTSWARM_ORCHESTRATOR_ENDPOINT` | `orchestrator.endpoint` | Override the provider endpoint (Ollama / LM Studio) |
-| `HACKERONE_API_TOKEN` | `bugbounty.hackerone_api_key` | HackerOne credential |
-| `BUGCROWD_API_TOKEN` | `bugbounty.bugcrowd_api_key` | Bugcrowd credential |
-| `INTIGRITI_API_TOKEN` | — | Intigriti credential (read by the Intigriti integration) |
+| `PENTESTSWARM_BUGBOUNTY_HACKERONE_API_KEY` | `bugbounty.hackerone_api_key` | HackerOne API key |
+| `PENTESTSWARM_BUGBOUNTY_HACKERONE_USERNAME` | `bugbounty.hackerone_username` | HackerOne username |
+| `PENTESTSWARM_BUGBOUNTY_BUGCROWD_API_KEY` | `bugbounty.bugcrowd_api_key` | Bugcrowd API key |
 | `PENTESTSWARM_LOGGING_LEVEL` | `logging.level` | Set log verbosity without editing the file |
 
 ## LLM provider comparison

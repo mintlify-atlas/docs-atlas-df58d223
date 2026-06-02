@@ -1,10 +1,10 @@
 ---
-title: "Installing Pentest Swarm AI on any platform"
+title: "Installing Pentest Swarm AI: Homebrew, Docker, and Go"
 sidebarTitle: "Installation"
 description: "Install pentestswarm via Homebrew on macOS, Docker for containerized use, go install for the latest build, or from source for development."
 ---
 
-Pentest Swarm AI ships as a single statically-linked binary with no runtime dependencies of its own. The optional security tools it drives (nmap, subfinder, nuclei, and others) are separate installs — `pentestswarm doctor` reports which ones are present and can auto-install the Go-based ones for you. Pick the install method that fits your workflow, then jump to the [prerequisites](#prerequisites-security-tools) section to wire up the tool chain.
+Pentest Swarm AI ships as a single statically-linked binary with no runtime dependencies of its own. The optional security tools it drives (nmap, subfinder, nuclei, and others) are separate installs — `pentestswarm doctor` reports which ones are present and which are missing with install hints, so you know exactly what to add before your first scan. Pick the install method that fits your workflow, then jump to the [prerequisites](#prerequisites-security-tools) section to wire up the tool chain.
 
 ## Install pentestswarm
 
@@ -24,7 +24,7 @@ Pentest Swarm AI ships as a single statically-linked binary with no runtime depe
   </Tab>
 
   <Tab title="Docker">
-    The Docker image bundles `pentestswarm` together with all 16 security tools pre-installed, making it the fastest path to a fully-equipped environment on any operating system.
+    The Docker image bundles `pentestswarm` together with all 15 security tools pre-installed, making it the fastest path to a fully-equipped environment on any operating system.
 
     ```bash
     docker run --rm \
@@ -101,7 +101,7 @@ Pentest Swarm AI ships as a single statically-linked binary with no runtime depe
     |---|---|
     | `make build` | Compile binary to `./bin/pentestswarm` |
     | `make test` | Run unit tests with race detector |
-    | `make dev` | Hot-reload development server |
+    | `make dev` | Build binary then start the full local development stack (Postgres, Redis, Ollama via Docker Compose) |
     | `make lint` | Run `golangci-lint` |
     | `make snapshot` | GoReleaser dry-run — builds for all platforms locally |
     | `make clean` | Remove `bin/`, `dist/`, coverage artifacts |
@@ -113,42 +113,6 @@ Pentest Swarm AI ships as a single statically-linked binary with no runtime depe
     ```
   </Tab>
 
-  <Tab title="Arch Linux (AUR)">
-    An AUR package is maintained at `pentestswarm-bin`. Install with your preferred AUR helper:
-
-    ```bash
-    # yay
-    yay -S pentestswarm-bin
-
-    # paru
-    paru -S pentestswarm-bin
-    ```
-
-    To install manually from the PKGBUILD:
-
-    ```bash
-    git clone https://aur.archlinux.org/pentestswarm-bin.git
-    cd pentestswarm-bin
-    makepkg -si
-    ```
-
-    The package installs shell completions for Bash, Zsh, and Fish automatically.
-
-    Optional dependencies declared in the package (the swarm works without them — `pentestswarm doctor` reports what is missing):
-
-    ```
-    nmap          — network port + service scanning
-    sqlmap        — SQL injection testing
-    gobuster      — directory / DNS / vhost brute-forcing
-    ffuf          — HTTP fuzzer
-    nuclei-bin    — template-based vulnerability scanner (AUR)
-    subfinder-bin — passive subdomain discovery (AUR)
-    httpx-bin     — fast HTTP toolkit (AUR)
-    naabu-bin     — fast port scanner (AUR)
-    trufflehog    — secret scanning
-    docker        — pre-bundled image with all security tools
-    ```
-  </Tab>
 </Tabs>
 
 ## Verify the install
@@ -174,11 +138,7 @@ pentestswarm --version
 | `gau` | Fetch known URLs from AlienVault OTX, Wayback, and Common Crawl | `go install github.com/lc/gau/v2/cmd/gau@latest` |
 
 <Tip>
-  Run `pentestswarm doctor` after install for an 8-point health check. It reports which tools are present with a ✓ and which are missing with an install hint. To auto-install all the Go-based tools in one step:
-
-  ```bash
-  pentestswarm doctor --fix
-  ```
+  Run `pentestswarm doctor` after install for an 8-point health check. It reports which tools are present with a ✓ and which are missing with an install hint, so you know exactly what needs to be added before your first scan.
 </Tip>
 
 ## Next steps

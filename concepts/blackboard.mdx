@@ -1,5 +1,5 @@
 ---
-title: "The Shared Blackboard: How Agents Share Findings"
+title: "The Shared Blackboard: Stigmergic Shared State for Agents"
 sidebarTitle: "Blackboard"
 description: "The pgvector-backed blackboard stores findings with pheromone weights. Agents query, write, and react to board state without direct communication."
 ---
@@ -81,6 +81,10 @@ type Board interface {
     // predicate as they are written.
     Subscribe(ctx context.Context, p Predicate) (<-chan Finding, error)
 
+    // Cursor returns the last-seen finding ID for an agent within a campaign.
+    // Returns uuid.Nil if no cursor has been committed.
+    Cursor(ctx context.Context, campaignID uuid.UUID, agentName string) (uuid.UUID, error)
+
     // CommitCursor persists the last-seen finding ID for an agent.
     CommitCursor(ctx context.Context, campaignID uuid.UUID, agentName string, findingID uuid.UUID) error
 
@@ -89,7 +93,8 @@ type Board interface {
 
     // Supersede marks oldID as superseded by newID (both must exist).
     Supersede(ctx context.Context, oldID, newID uuid.UUID) error
-    // ... budget operations
+    // ... budget operations (Budget, UpdateBudget, SetBudgetLimits,
+    // AgentBudget, ChargeAgent, SetAgentBudget)
 }
 ```
 

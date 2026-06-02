@@ -1,5 +1,5 @@
 ---
-title: "AI Agents: Roles, Tools, and Reasoning"
+title: "AI Agents: Roles, Tools, and Reasoning in the Swarm"
 sidebarTitle: "Agents"
 description: "Pentest Swarm AI runs five specialist agents: Seed, Recon, Classifier, Exploit, and Report. Each uses ReAct reasoning and triggers on blackboard state."
 ---
@@ -210,27 +210,27 @@ The publish threshold can be lowered to 0.1 with `--publish-unverified`, which i
 
 ## Agent Model Configuration
 
-All agents inherit from the orchestrator's LLM provider configuration by default. The model is config-driven and defaults to `claude-sonnet-4-6`.
+All agents inherit from the orchestrator's LLM provider configuration by default. The model is config-driven — any Anthropic model ID, OpenAI-compatible endpoint, or Ollama model name is accepted.
 
 ```yaml
 # ~/.pentestswarm/config.yaml
 orchestrator:
   provider: claude          # claude | openai | ollama | lmstudio
-  model: claude-sonnet-4-6
+  model: claude-sonnet-4-5  # any valid model ID for the chosen provider
   api_key: ""               # stored in OS keychain; not written here
 
 agents:
   recon:
-    model: claude-haiku-4-5-20251001   # cheaper model for high-volume recon
+    model: claude-haiku-4-5  # cheaper model for high-volume recon
   classifier:
-    model: claude-sonnet-4-6
+    model: claude-sonnet-4-5
   exploit:
-    model: claude-opus-4-7             # strongest model for exploit reasoning
+    model: claude-opus-4-5   # strongest model for exploit reasoning
   report:
-    model: claude-sonnet-4-6
+    model: claude-sonnet-4-5
 ```
 
-Any Anthropic model ID, OpenAI-compatible endpoint, or Ollama model name is accepted. Per-agent overrides let you run cheap agents (recon, classifier) on fast/inexpensive models while directing exploit reasoning to the most capable available model.
+Per-agent overrides let you run cheap agents (recon, classifier) on fast/inexpensive models while directing exploit reasoning to the most capable available model. Swap in any Ollama model name or OpenAI-compatible endpoint by changing `provider` and `model` — no other config changes needed.
 
 ## Adding Custom Agents
 

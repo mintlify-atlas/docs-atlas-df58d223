@@ -91,12 +91,10 @@ For a fully structured multi-phase attack scenario with defined tool sequences a
 pentestswarm playbook run bug-bounty --target example.com
 ```
 
-Pass `program_slug` to enable submission dedup against the program's known issues:
+The playbook resolves variable defaults automatically. For dedup against a specific program's known issues, set `HACKERONE_API_USER` and `HACKERONE_API_TOKEN` before running — the playbook's dedup phase uses those credentials when `program_slug` is provided as a variable.
 
 ```bash
-pentestswarm playbook run bug-bounty \
-  --target example.com \
-  --var program_slug=shopify
+pentestswarm playbook run bug-bounty --target example.com
 ```
 
 ### Polish and review reports
