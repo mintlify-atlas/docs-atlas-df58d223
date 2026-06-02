@@ -1,47 +1,178 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get started with Pentest Swarm AI"
+sidebarTitle: "Quickstart"
+description: "Run your first autonomous pentest scan in minutes. Install pentestswarm, set an API key, and launch the swarm against an authorized target."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+Pentest Swarm AI is an autonomous penetration testing CLI built on a real swarm architecture — not a pipeline pretending to be one. By the end of this guide you will have `pentestswarm` installed, an API key configured, and a live scan running against an authorized target. The whole process takes under five minutes.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+<Note>
+  **Authorization is required.** You must have explicit written permission from the system owner before scanning any target. Unauthorized use of this tool violates the Computer Fraud and Abuse Act, the Computer Misuse Act, and equivalent laws worldwide. The authors accept no liability for misuse.
+</Note>
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+### Install pentestswarm
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+Pick the method that matches your environment. All three install the same binary.
 
+<Tabs>
+  <Tab title="Homebrew (macOS)">
     ```bash
-    your-cli start
+    brew install Armur-Ai/tap/pentestswarm
     ```
-  </Step>
+    Homebrew handles binary selection (Intel or Apple Silicon) automatically and keeps the tool updated with `brew upgrade`.
+  </Tab>
+  <Tab title="Docker">
+    No local installation needed — pull and run in a single command:
+    ```bash
+    docker run --rm \
+      -e ANTHROPIC_API_KEY=sk-ant-your-key-here \
+      ghcr.io/armur-ai/pentestswarm:latest \
+      scan example.com --scope example.com
+    ```
+    The Docker image ships with all 16 security tools pre-installed, so you can skip the prerequisites section entirely.
+  </Tab>
+  <Tab title="go install">
+    ```bash
+    go install github.com/Armur-Ai/Pentest-Swarm-AI/cmd/pentestswarm@latest
+    ```
+    This always pulls the latest commit from `main`. Requires Go 1.24 or later. Make sure `$(go env GOPATH)/bin` is on your `PATH`.
+  </Tab>
+</Tabs>
+
+Verify the install:
+
+```bash
+pentestswarm --version
+```
+
+### Set your API key
+
+`pentestswarm` uses Claude by default. One key is all you need — the entire swarm inherits it.
+
+**Option A — interactive setup (recommended for first-time users):**
+
+```bash
+pentestswarm init
+```
+
+`init` prompts for your Claude API key, stores it in the OS native keychain (macOS Keychain, Linux Secret Service, or Windows Credential Manager), probes your system for security tools, and writes a starter `~/.pentestswarm/config.yaml`. It is safe to re-run at any time.
+
+**Option B — environment variable (CI-friendly):**
+
+```bash
+export PENTESTSWARM_ORCHESTRATOR_API_KEY=sk-ant-your-key-here
+# or the short form that Claude tooling recognises:
+export ANTHROPIC_API_KEY=sk-ant-your-key-here
+```
+
+The environment variable takes precedence over the keychain, so it is the right choice for automated pipelines.
+
+### Run your first scan
+
+```bash
+pentestswarm scan example.com \
+  --scope example.com \
+  --swarm \
+  --follow
+```
+
+`--swarm` activates the stigmergic scheduler — agents coordinate through a shared blackboard instead of running in a fixed sequence. `--follow` streams live agent events to the terminal as they happen.
+
+When the scan starts you will see the banner followed by a live event stream:
+
+```text
+
+  ██████  ██     ██  █████  ██████  ███    ███
+  ██      ██     ██ ██   ██ ██   ██ ████  ████
+  ███████ ██  █  ██ ███████ ██████  ██ ████ ██
+       ██ ██ ███ ██ ██   ██ ██   ██ ██  ██  ██
+  ███████  ███ ███  ██   ██ ██   ██ ██      ██
+  Pentest Swarm AI — swarms of agents, one mission
+
+  Target:     example.com
+  Scope:      example.com
+  Objective:  find all vulnerabilities
+  Mode:       manual
+  Provider:   claude
+
+  ─────────────────────────────────────────────────────
+
+  14:02:01 [think]  enumerating subdomains for example.com
+  14:02:03 [>>]     subfinder -d example.com
+  14:02:07 [<<]     found 12 subdomains
+  14:02:07 [think]  probing live hosts with httpx
+  14:02:09 [>>]     httpx -l subdomains.txt -threads 50
+  14:02:14 [<<]     8 live hosts identified
+  14:02:14 [!]      CVE-2024-XXXX matched on api.example.com:443
+  ...
+  [DONE]  Campaign complete.
+```
+
+**Preview without executing — dry run:**
+
+Add `--dry-run` to see what commands the swarm plans to run without sending a single packet:
+
+```bash
+pentestswarm scan example.com --scope example.com --dry-run
+```
+
+The output shows every planned tool invocation and LLM decision step. Nothing touches the network.
+
+**Preview cost before scanning — estimate:**
+
+Add `--estimate` to print the expected LLM spend in USD and exit before any scanning begins. This works even without a valid API key:
+
+```bash
+pentestswarm scan example.com --scope example.com --estimate --target-class medium
+```
+
+```text
+  [estimate] target class: medium
+  [estimate] model:        claude-sonnet-4-6
+  [estimate] expected LLM spend: $0.18 – $0.54
+  (No packets sent. Remove --estimate to run the scan.)
+```
+
+`--target-class` accepts `small`, `medium`, or `large` to size the estimate.
+
+### View results
+
+Reports are written to `./reports/` by default (override with `--output <dir>`). The default format is Markdown; use `--format` to change it:
+
+```bash
+# Markdown (default)
+pentestswarm scan example.com --scope example.com --format md
+
+# HTML report
+pentestswarm scan example.com --scope example.com --format html
+
+# Machine-readable JSON
+pentestswarm scan example.com --scope example.com --format json
+
+# SARIF (for GitHub Code Scanning / CI)
+pentestswarm scan example.com --scope example.com --format sarif
+
+# All formats at once
+pentestswarm scan example.com --scope example.com --format all
+```
+
+Open the Markdown report directly or import the SARIF output into your GitHub repository's Security tab for triage.
+
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Detailed install instructions for every platform, including prerequisites and the `pentestswarm doctor` health check.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration">
+    Configure API keys, LLM providers, per-agent model overrides, scope enforcement, and integrations.
+  </Card>
+  <Card title="scan reference" icon="terminal" href="/cli/scan">
+    Full reference for every flag accepted by `pentestswarm scan`, including swarm vs. sequential mode.
+  </Card>
+  <Card title="Bug Bounty guide" icon="bug" href="/guides/bug-bounty">
+    Run pentestswarm against a HackerOne or Bugcrowd program with the right scope, mode, and submission settings.
+  </Card>
+</CardGroup>

@@ -1,0 +1,106 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Pentest Swarm AI",
+  "projectDescription": "An autonomous penetration testing tool that deploys a swarm of specialized AI agents — recon, classifier, exploit, and report — coordinated through a stigmergic blackboard with pheromone-based prioritization, supporting bug bounty, continuous monitoring, and CTF modes.",
+  "theme": "aspen",
+  "primaryColor": "#848484",
+  "lightColor": "#151515",
+  "darkColor": "#d8d8d8",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/swarm-architecture",
+              "concepts/blackboard",
+              "concepts/agents",
+              "concepts/pheromones"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/scan",
+              "cli/campaign",
+              "cli/playbook",
+              "cli/scope",
+              "cli/report",
+              "cli/serve",
+              "cli/doctor"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/bug-bounty",
+              "guides/asm",
+              "guides/ctf",
+              "guides/github-actions",
+              "guides/mcp-integration",
+              "guides/playbooks"
+            ]
+          },
+          {
+            "group": "Security & Operations",
+            "pages": [
+              "security/hardening",
+              "security/deployment",
+              "security/legal"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Stigmergic swarm architecture with pheromone-weighted blackboard coordination",
+    "Autonomous 5-phase pipeline: seed → recon → classify → exploit → report",
+    "ProjectDiscovery toolchain integration: subfinder, httpx, nuclei, naabu, katana, dnsx, gau",
+    "Multi-LLM support: Claude API, Ollama (local), LM Studio",
+    "Bug bounty platform scope import from HackerOne, Bugcrowd, and Intigriti",
+    "SARIF output for GitHub Code Scanning integration",
+    "MCP server for Claude Desktop and Cursor integration",
+    "Community YAML playbooks for structured attack scenarios",
+    "Continuous Attack Surface Monitoring (ASM) mode",
+    "Memory-injection hardening: pheromone clamping, Ed25519 provenance, MemoryGraft detection",
+    "Cost estimation with --estimate flag before running scans",
+    "Human-in-the-loop assist mode with --assist flag",
+    "GitHub Actions native integration with SARIF output",
+    "VS Code extension support"
+  ],
+  "publicApiSurface": [
+    "pentestswarm scan <target> --scope --mode --swarm --dry-run --strict --assist --estimate",
+    "pentestswarm campaign list|status|watch|stop|explore",
+    "pentestswarm playbook run|list|validate|create",
+    "pentestswarm scope import <platform> <slug>|diff <prev> <current>",
+    "pentestswarm report polish <draft>",
+    "pentestswarm serve --port",
+    "pentestswarm mcp serve",
+    "pentestswarm doctor --fix",
+    "pentestswarm init --non-interactive --force",
+    "pentestswarm ctf solve|list|writeup",
+    "GET /api/v1/health",
+    "POST /api/v1/campaigns",
+    "GET /api/v1/campaigns",
+    "GET /api/v1/campaigns/:id",
+    "POST /api/v1/campaigns/:id/start",
+    "POST /api/v1/campaigns/:id/stop",
+    "GET /api/v1/campaigns/:id/findings",
+    "GET /api/v1/campaigns/:id/events",
+    "GET /api/v1/campaigns/:id/ws (WebSocket)",
+    "GET /api/v1/models",
+    "GET /api/v1/stats"
+  ]
+}

@@ -1,0 +1,291 @@
+---
+title: "Automated Bug Bounty Hunting with Pentest Swarm AI"
+sidebarTitle: "Bug Bounty"
+description: "Import program scope from HackerOne, Bugcrowd, or Intigriti, run the swarm in bugbounty mode, and generate platform-ready submission reports automatically."
+---
+
+Pentest Swarm AI's bug bounty mode connects directly to HackerOne, Bugcrowd, and Intigriti to import program scope, enforce it at the tool layer, and deliver deduped, submission-ready reports at the end of every campaign. Instead of manually copying scope lists and reformatting findings, you run one command and the swarm handles the rest — from subdomain enumeration through active escalation.
+
+## End-to-end workflow
+
+<Steps>
+
+### Set up platform credentials
+
+Credentials are read from the OS keychain (populated by `pentestswarm init`) or from environment variables for CI pipelines. Set the relevant variables for each platform you use:
+
+<Tabs>
+  <Tab title="HackerOne">
+    ```bash
+    export HACKERONE_API_USER="your-h1-username"
+    export HACKERONE_API_TOKEN="your-api-token"
+    ```
+    Generate your token at **hackerone.com → Settings → API Token**. Both `HACKERONE_API_USER` and `HACKERONE_API_TOKEN` are required for authenticated requests (private programs and dedup checks). Public program scope imports work without credentials, but dedup against your own submissions requires them.
+  </Tab>
+  <Tab title="Bugcrowd">
+    ```bash
+    export BUGCROWD_API_TOKEN="your-bugcrowd-token"
+    ```
+    Generate your token in the Bugcrowd researcher portal. The Bugcrowd importer uses the v4 API (`api.bugcrowd.com/v4`) and requires a token — public scraping is not supported.
+  </Tab>
+  <Tab title="Intigriti">
+    ```bash
+    export INTIGRITI_API_TOKEN="your-oauth2-bearer-token"
+    ```
+    Retrieve your OAuth2 bearer token from the Intigriti researcher settings. The importer calls `api.intigriti.com/external/researcher/v1` using `Authorization: Bearer`.
+  </Tab>
+</Tabs>
+
+For persistent storage in your OS keychain (recommended on dev machines):
+
+```bash
+pentestswarm init
+```
+
+### Import program scope
+
+Pull the in-scope asset list directly from the platform and write it to `scope.yaml`:
+
+```bash
+pentestswarm scope import h1 shopify
+```
+
+```text
+  [scope] importing h1/shopify ...
+  [ok] wrote 42 domains + 3 CIDRs to scope.yaml
+
+  Next:
+    pentestswarm scan shopify.com --scope scope.yaml --swarm
+```
+
+The importer maps each asset type into your scope definition:
+
+| H1 asset type | Bugcrowd category | Intigriti type | Maps to |
+|---|---|---|---|
+| `URL`, `WILDCARD`, `DOMAIN` | `website`, `api`, `other` | `url`, `wildcard`, `domain`, `api` | `allowed_domains` |
+| `CIDR` | `ip` (CIDR format) | `ip_range`, `cidr` | `allowed_cidrs` |
+| `IP_ADDRESS` | `ip` (bare IP) | `ip` | `allowed_cidrs` (as `/32`) |
+
+Only assets marked `eligible_for_submission: true` (H1) or `in_scope: true` (Bugcrowd/Intigriti) are included.
+
+To write to a custom path:
+
+```bash
+pentestswarm scope import bugcrowd tesla --out /tmp/tesla.yaml
+pentestswarm scope import intigriti acme-corp --out acme.yaml
+```
+
+### Run the swarm in bugbounty mode
+
+```bash
+pentestswarm scan example.com --scope scope.yaml --mode bugbounty --swarm --follow
+```
+
+The `--mode bugbounty` flag activates deduplication checks against your existing program submissions and formats all output for platform-ready submission. `--swarm` enables the stigmergic scheduler; `--follow` streams live agent events to your terminal.
+
+### Run the bug-bounty playbook
+
+For a fully structured multi-phase attack scenario with defined tool sequences and post-analysis prompts, run the built-in playbook:
+
+```bash
+pentestswarm playbook run bug-bounty --target example.com
+```
+
+Pass `program_slug` to enable submission dedup against the program's known issues:
+
+```bash
+pentestswarm playbook run bug-bounty \
+  --target example.com \
+  --var program_slug=shopify
+```
+
+### Polish and review reports
+
+After the campaign completes, generated reports sit in `./reports/`. Polish raw findings into submission-ready markdown:
+
+```bash
+pentestswarm report polish ./reports/report.md
+```
+
+</Steps>
+
+## Scope import platforms
+
+<Tabs>
+  <Tab title="HackerOne">
+    The HackerOne importer calls `GET /v1/hackers/programs/<slug>/structured_scopes`. Authenticated requests (with `HACKERONE_API_USER` + `HACKERONE_API_TOKEN`) give access to private programs and enable dedup checks against your own submitted reports via `GET /v1/hackers/me/reports`.
+
+    ```bash
+    # Import from a public program (no credentials needed)
+    pentestswarm scope import h1 shopify
+
+    # Import from a private program (credentials required)
+    export HACKERONE_API_USER="myusername"
+    export HACKERONE_API_TOKEN="sk-..."
+    pentestswarm scope import h1 private-program-slug
+    ```
+  </Tab>
+  <Tab title="Bugcrowd">
+    The Bugcrowd importer calls `GET /v4/engagements/<slug>/targets` with `Authorization: Token <token>`. A token is always required — Bugcrowd's public program pages are client-rendered and do not support unauthenticated API access.
+
+    ```bash
+    export BUGCROWD_API_TOKEN="your-token"
+    pentestswarm scope import bugcrowd tesla
+    ```
+  </Tab>
+  <Tab title="Intigriti">
+    The Intigriti importer calls `GET /external/researcher/v1/programs/<slug>` with `Authorization: Bearer <token>`. The response embeds a `domains` array; only entries with `inScope: true` are imported.
+
+    ```bash
+    export INTIGRITI_API_TOKEN="your-oauth2-bearer-token"
+    pentestswarm scope import intigriti acme-corp
+    ```
+  </Tab>
+</Tabs>
+
+## Bug bounty mode behaviours
+
+**Deduplication** — Before the report agent files findings, it compares titles against your own prior submissions to the same program (`/v1/hackers/me/reports`) and the program's public disclosed reports (hacktivity feed). Findings that match existing titles are suppressed from submission output.
+
+**Scope enforcement** — Scope is enforced at two layers: at the tool executor (tools only run against in-scope hosts) and at the output layer (findings for out-of-scope assets are dropped). The `--scope` flag is not bypassable.
+
+**Submission templates** — The report agent uses platform-specific templates to format findings. Each template captures the fields each platform expects:
+
+<Accordion title="HackerOne report template">
+The HackerOne template includes a summary, reproduction steps (command, HTTP request, or manual instructions), evidence items with timestamps, impact statement, remediation recommendation, CVSS score and vector, related CVEs, and corroborating tools.
+
+```markdown
+## Summary
+{{.Summary}}
+
+## Steps to Reproduce
+...reproduction steps with commands or HTTP requests...
+
+## Impact
+{{.Impact}}
+
+## Recommendation
+{{.Remediation}}
+
+## Severity
+**{{.Severity}}** — CVSS {{.CVSSScore}} (`{{.CVSSVector}}`)
+```
+</Accordion>
+
+<Accordion title="Bugcrowd report template">
+The Bugcrowd template uses Bugcrowd's VRT (Vulnerability Rating Taxonomy) format with title, severity, target, category, description, proof of concept, impact, and remediation.
+
+```markdown
+### Vulnerability Details
+- **Title:** {{.Title}}
+- **Severity (VRT):** {{.Severity}} · CVSS {{.CVSSScore}}
+- **Target:** {{.Target}}
+...
+```
+</Accordion>
+
+<Accordion title="Intigriti report template">
+The Intigriti template covers title, domain, type of weakness, severity, description, proof of concept, impact, and remediation.
+
+```markdown
+**Title:** {{.Title}}
+**Domain:** {{.Target}}
+**Type of weakness:** {{.AttackCategory}}
+**Severity:** {{.Severity}} (CVSS {{.CVSSScore}})
+...
+```
+</Accordion>
+
+## Bug bounty playbook
+
+The built-in `bug-bounty.yaml` playbook defines four phases — from passive subdomain enumeration through active SQLi/SSRF/IDOR escalation:
+
+```yaml
+name: Bug Bounty Swarm
+description: >
+  End-to-end swarm for bug-bounty programs. Starts from a root domain,
+  enumerates subdomains and endpoints, hunts for low-hanging vulns, then
+  escalates on candidate SQLi/SSRF/IDOR with targeted active tests.
+  Scope-enforced at every step; dedup-ready output for HackerOne / Bugcrowd.
+author:
+  name: Armur AI
+  github: Armur-Ai
+version: 1.0.0
+tags: [bug-bounty, external, web, recon, active]
+
+variables:
+  target_domain:
+    type: string
+    required: true
+  program_slug:
+    type: string
+    required: false
+    description: HackerOne/Bugcrowd program slug, used for dedup and scope hints
+
+phases:
+  - name: subdomain_enumeration
+    tools:
+      - name: subfinder
+        options: { recursive: true, timeout: 300 }
+      - name: dnsx
+    post_analysis: |
+      Catalogue every subdomain, flag wildcards and takeover candidates
+      (dangling CNAMEs pointing to third-party services).
+
+  - name: web_surface
+    tools:
+      - name: httpx
+        options: { follow_redirects: true, threads: 50 }
+      - name: katana
+        options: { depth: 3, js_crawl: true }
+      - name: gau
+    post_analysis: |
+      Map alive hosts, status codes, tech stacks, and deep-link endpoints.
+      Prioritise endpoints with query parameters, admin-ish paths, and
+      old/deprecated versions.
+
+  - name: vulnerability_scan
+    tools:
+      - name: nuclei
+        options:
+          severity: [critical, high, medium]
+          templates: ["http/", "cves/", "exposures/"]
+    post_analysis: |
+      Report-ready findings only — filter duplicates against known
+      program issues when program_slug is provided.
+
+  - name: active_escalation
+    # Opt-in by the swarm: only triggers if nuclei / classifier produce a
+    # POTENTIAL_SQLI, SSRF, or IDOR finding with pheromone >= 0.5.
+    tools:
+      - name: sqlmap
+        options: { risk: 1, level: 2, batch: true }
+    post_analysis: |
+      Confirm exploitability for high-pheromone findings. Cleanup
+      commands must be registered for anything that mutates state.
+```
+
+## Continuous monitoring with ASM
+
+For ongoing visibility into your bug bounty programs, combine scope imports with ASM mode to automatically re-scan when the attack surface changes — new subdomains, newly-opened ports, and tech stack changes all trigger fresh campaigns.
+
+See the [ASM guide](/guides/asm) for schedule configuration, diff commands, and notification setup.
+
+<Warning>
+Only test assets listed in your imported `scope.yaml`. The scope is enforced at the tool executor and at the output layer, but you remain responsible for ensuring every target is in-scope for the program. Never run against assets you do not have explicit written authorization to test.
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Attack Surface Monitoring" icon="radar" href="/guides/asm">
+    Schedule continuous re-scans and get alerts when the attack surface changes.
+  </Card>
+  <Card title="Playbooks" icon="book-open" href="/guides/playbooks">
+    Build custom multi-phase attack scenarios on top of the bug-bounty playbook.
+  </Card>
+  <Card title="GitHub Actions" icon="github" href="/guides/github-actions">
+    Run bug bounty scans automatically in CI on a weekly schedule.
+  </Card>
+  <Card title="MCP Integration" icon="plug" href="/guides/mcp-integration">
+    Drive bug bounty scans interactively from Claude Desktop or Cursor.
+  </Card>
+</CardGroup>

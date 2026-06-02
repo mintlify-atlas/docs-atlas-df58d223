@@ -1,0 +1,190 @@
+---
+title: "Installing Pentest Swarm AI on any platform"
+sidebarTitle: "Installation"
+description: "Install pentestswarm via Homebrew on macOS, Docker for containerized use, go install for the latest build, or from source for development."
+---
+
+Pentest Swarm AI ships as a single statically-linked binary with no runtime dependencies of its own. The optional security tools it drives (nmap, subfinder, nuclei, and others) are separate installs — `pentestswarm doctor` reports which ones are present and can auto-install the Go-based ones for you. Pick the install method that fits your workflow, then jump to the [prerequisites](#prerequisites-security-tools) section to wire up the tool chain.
+
+## Install pentestswarm
+
+<Tabs>
+  <Tab title="macOS (Homebrew)">
+    The Homebrew tap is the recommended install path on macOS. It handles Intel vs. Apple Silicon selection automatically and keeps the binary up to date with `brew upgrade`.
+
+    ```bash
+    brew install Armur-Ai/tap/pentestswarm
+    ```
+
+    Verify:
+
+    ```bash
+    pentestswarm --version
+    ```
+  </Tab>
+
+  <Tab title="Docker">
+    The Docker image bundles `pentestswarm` together with all 16 security tools pre-installed, making it the fastest path to a fully-equipped environment on any operating system.
+
+    ```bash
+    docker run --rm \
+      -e ANTHROPIC_API_KEY=sk-ant-your-key-here \
+      ghcr.io/armur-ai/pentestswarm:latest \
+      scan example.com --scope example.com
+    ```
+
+    To run a full local stack with Postgres, Redis, and Ollama side-by-side, use the provided Docker Compose file:
+
+    ```bash
+    git clone https://github.com/Armur-Ai/Pentest-Swarm-AI.git
+    cd Pentest-Swarm-AI
+
+    # Set your API key in the environment or in deploy/docker-compose.yml
+    export PENTESTSWARM_ORCHESTRATOR_API_KEY=sk-ant-your-key-here
+
+    docker compose -f deploy/docker-compose.yml up
+    ```
+
+    The Compose file brings up:
+
+    | Service | Image | Port |
+    |---|---|---|
+    | pentestswarm | local build | 8080 |
+    | postgres (pgvector) | `pgvector/pgvector:pg16` | 5432 |
+    | redis | `redis:7-alpine` | 6379 |
+    | ollama | `ollama/ollama:latest` | 11434 |
+  </Tab>
+
+  <Tab title="go install">
+    Installs the latest commit directly from `main`. Requires Go 1.24 or later.
+
+    ```bash
+    go install github.com/Armur-Ai/Pentest-Swarm-AI/cmd/pentestswarm@latest
+    ```
+
+    <Note>
+      `go install` places the binary in `$(go env GOPATH)/bin` (typically `~/go/bin`). Make sure that directory is on your `PATH`:
+
+      ```bash
+      export PATH="$PATH:$(go env GOPATH)/bin"
+      ```
+
+      Add that line to your `~/.bashrc`, `~/.zshrc`, or equivalent shell profile to make it permanent.
+    </Note>
+
+    Verify:
+
+    ```bash
+    pentestswarm --version
+    ```
+  </Tab>
+
+  <Tab title="From Source">
+    Building from source is the recommended path for contributors or anyone who wants to modify the tool.
+
+    **Prerequisites:** Go 1.24+, Docker (for the dev services), Git.
+
+    ```bash
+    git clone https://github.com/Armur-Ai/Pentest-Swarm-AI.git
+    cd Pentest-Swarm-AI
+
+    # Install Go dev tools, start Postgres/Redis/Ollama, build the binary
+    ./scripts/setup.sh
+
+    # Or just build the binary without starting services:
+    make build
+    ```
+
+    The compiled binary is written to `./bin/pentestswarm`. Common `make` targets:
+
+    | Target | Description |
+    |---|---|
+    | `make build` | Compile binary to `./bin/pentestswarm` |
+    | `make test` | Run unit tests with race detector |
+    | `make dev` | Hot-reload development server |
+    | `make lint` | Run `golangci-lint` |
+    | `make snapshot` | GoReleaser dry-run — builds for all platforms locally |
+    | `make clean` | Remove `bin/`, `dist/`, coverage artifacts |
+
+    To add the built binary to your path temporarily:
+
+    ```bash
+    export PATH="$PATH:$PWD/bin"
+    ```
+  </Tab>
+
+  <Tab title="Arch Linux (AUR)">
+    An AUR package is maintained at `pentestswarm-bin`. Install with your preferred AUR helper:
+
+    ```bash
+    # yay
+    yay -S pentestswarm-bin
+
+    # paru
+    paru -S pentestswarm-bin
+    ```
+
+    To install manually from the PKGBUILD:
+
+    ```bash
+    git clone https://aur.archlinux.org/pentestswarm-bin.git
+    cd pentestswarm-bin
+    makepkg -si
+    ```
+
+    The package installs shell completions for Bash, Zsh, and Fish automatically.
+
+    Optional dependencies declared in the package (the swarm works without them — `pentestswarm doctor` reports what is missing):
+
+    ```
+    nmap          — network port + service scanning
+    sqlmap        — SQL injection testing
+    gobuster      — directory / DNS / vhost brute-forcing
+    ffuf          — HTTP fuzzer
+    nuclei-bin    — template-based vulnerability scanner (AUR)
+    subfinder-bin — passive subdomain discovery (AUR)
+    httpx-bin     — fast HTTP toolkit (AUR)
+    naabu-bin     — fast port scanner (AUR)
+    trufflehog    — secret scanning
+    docker        — pre-bundled image with all security tools
+    ```
+  </Tab>
+</Tabs>
+
+## Verify the install
+
+```bash
+pentestswarm --version
+# pentestswarm v0.1.0 (commit: abc1234, built: 2025-01-15T10:00:00Z)
+```
+
+## Prerequisites: security tools
+
+`pentestswarm` orchestrates a suite of best-in-class open-source security tools. None are strictly required to start — the tool degrades gracefully when one is absent — but having the full suite installed gives the swarm its full attack surface coverage.
+
+| Tool | Purpose | Install |
+|---|---|---|
+| `nmap` | Network port and service scanning | `brew install nmap` / `apt install nmap` |
+| `subfinder` | Passive subdomain discovery | `go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest` |
+| `httpx` | Fast HTTP probing and fingerprinting | `go install github.com/projectdiscovery/httpx/cmd/httpx@latest` |
+| `nuclei` | Template-based vulnerability scanning | `go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest` |
+| `naabu` | Fast port scanner | `go install github.com/projectdiscovery/naabu/v2/cmd/naabu@latest` |
+| `katana` | JavaScript-aware web crawler | `go install github.com/projectdiscovery/katana/cmd/katana@latest` |
+| `dnsx` | Fast DNS resolver and brute-forcer | `go install github.com/projectdiscovery/dnsx/cmd/dnsx@latest` |
+| `gau` | Fetch known URLs from AlienVault OTX, Wayback, and Common Crawl | `go install github.com/lc/gau/v2/cmd/gau@latest` |
+
+<Tip>
+  Run `pentestswarm doctor` after install for an 8-point health check. It reports which tools are present with a ✓ and which are missing with an install hint. To auto-install all the Go-based tools in one step:
+
+  ```bash
+  pentestswarm doctor --fix
+  ```
+</Tip>
+
+## Next steps
+
+Now that `pentestswarm` is installed, run `pentestswarm init` to store your API key and write a starter config, then follow the Quickstart to launch your first scan.
+
+<Card title="Quickstart" icon="rocket" href="/quickstart">
+  Install, configure, and run your first autonomous pentest scan in under five minutes.
+</Card>

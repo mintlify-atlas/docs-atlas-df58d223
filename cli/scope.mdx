@@ -1,0 +1,172 @@
+---
+title: "pentestswarm scope — Import and Diff Scope Files"
+sidebarTitle: "scope"
+description: "Import bug-bounty program scope from HackerOne, Bugcrowd, or Intigriti, and diff two scope YAML files to detect added or removed assets between runs."
+---
+
+`pentestswarm scope` helps you manage the in-scope asset list for bug-bounty programs. The `import` subcommand pulls the current scope directly from a bug-bounty platform's API and writes it to a local YAML file. The `diff` subcommand compares two scope files and reports added or removed domains and CIDRs — a key building block for continuous attack surface management (ASM) workflows where you re-import scope daily and scan only the net-new assets.
+
+## Synopsis
+
+```bash
+pentestswarm scope <subcommand> [args] [flags]
+```
+
+## Subcommands
+
+### `scope import <platform> <program-slug>`
+
+Pull the in-scope asset list for a bug-bounty program and write it to a YAML file.
+
+**Supported platforms:**
+
+| Platform | Alias | Auth env vars |
+|---|---|---|
+| HackerOne | `h1` or `hackerone` | `HACKERONE_API_USER`, `HACKERONE_API_TOKEN` |
+| Bugcrowd | `bugcrowd` | `BUGCROWD_API_TOKEN` |
+| Intigriti | `intigriti` | `INTIGRITI_API_TOKEN` |
+
+**Auth token resolution order:**
+
+1. Environment variable (CI-friendly)
+2. OS keychain entry (set by `pentestswarm init` or `pentestswarm scope login`)
+
+<ParamField query="--out" type="string" default="scope.yaml">
+  Output file path for the imported scope definition.
+</ParamField>
+
+```bash
+pentestswarm scope import h1 shopify
+pentestswarm scope import bugcrowd tesla --out /tmp/tesla.yaml
+pentestswarm scope import intigriti acme-corp
+```
+
+**Example output:**
+
+```
+  [scope] importing h1/shopify ...
+  [ok]    wrote 47 domains + 3 CIDRs to scope.yaml
+
+  Next:
+    pentestswarm scan myshopify.com --scope scope.yaml --swarm
+```
+
+**Example `scope.yaml` output structure:**
+
+```yaml
+allowed_domains:
+  - "*.myshopify.com"
+  - "shopify.com"
+  - "help.shopify.com"
+  - "partners.shopify.com"
+allowed_cidrs:
+  - "23.227.38.0/24"
+excluded_domains:
+  - "status.shopify.com"
+excluded_cidrs: []
+```
+
+---
+
+### `scope diff <prev.yaml> <current.yaml>`
+
+Compare two scope YAML files and report the set-difference — which domains and CIDRs were added or removed between the two snapshots.
+
+<ParamField query="--json" type="boolean" default="false">
+  Emit the diff as machine-readable JSON/YAML instead of human-readable text. Useful for feeding into downstream automation.
+</ParamField>
+
+**Exit codes:**
+
+| Code | Meaning |
+|---|---|
+| `0` | Scope files are identical — no changes. |
+| `1` | Changes found — assets were added or removed. |
+
+The non-zero exit code on changes makes `scope diff` composable in shell pipelines and CI jobs:
+
+```bash
+pentestswarm scope import h1 shopify --out today.yaml
+pentestswarm scope diff yesterday.yaml today.yaml && echo "No new assets"
+```
+
+```bash
+pentestswarm scope diff yesterday.yaml today.yaml --json
+```
+
+**Human-readable output (changes found):**
+
+```
+  + api.newfeature.shopify.com
+  + staging.shopify.com
+  - legacy.shopify.com
+  - dev.shopify.com
+
+  45 unchanged, 2 added, 2 removed
+```
+
+**No-changes output:**
+
+```
+  [ok] scope unchanged
+```
+
+## ASM pipeline pattern
+
+Use `scope diff` to build a continuous ASM loop that only scans net-new assets:
+
+```bash
+#!/bin/bash
+# Daily ASM scan — only new assets
+DATE=$(date +%Y%m%d)
+PREV="scope-$(date -d yesterday +%Y%m%d).yaml"
+TODAY="scope-${DATE}.yaml"
+
+pentestswarm scope import h1 shopify --out "$TODAY"
+
+if ! pentestswarm scope diff "$PREV" "$TODAY" > /dev/null 2>&1; then
+  echo "New assets detected — launching targeted scan"
+  pentestswarm scope diff "$PREV" "$TODAY" --json | \
+    jq -r '.added_domains[]' | \
+    while read domain; do
+      pentestswarm scan "$domain" --scope "$TODAY" --mode asm --quiet &
+    done
+fi
+```
+
+## Examples
+
+```bash
+# Import HackerOne scope for Shopify
+pentestswarm scope import h1 shopify
+
+# Import Bugcrowd scope to a custom path
+pentestswarm scope import bugcrowd tesla --out /tmp/tesla-scope.yaml
+
+# Import Intigriti scope
+pentestswarm scope import intigriti acme-corp
+
+# Diff two scope snapshots (human-readable)
+pentestswarm scope diff yesterday.yaml today.yaml
+
+# Diff with JSON output for scripting
+pentestswarm scope diff yesterday.yaml today.yaml --json
+
+# Pipe diff into a scan — CI-friendly (exit 1 when scope changed)
+pentestswarm scope diff prev.yaml curr.yaml || pentestswarm scan example.com --scope curr.yaml
+```
+
+<CardGroup cols={2}>
+  <Card title="scan" href="/cli/scan" icon="radar">
+    Feed an imported scope.yaml into the AI swarm with `--scope`
+  </Card>
+  <Card title="playbook" href="/cli/playbook" icon="book">
+    Use scope files with the bug-bounty playbook for structured runs
+  </Card>
+  <Card title="init" href="/cli/doctor" icon="key">
+    Store platform API tokens in the OS keychain with `pentestswarm init`
+  </Card>
+  <Card title="campaign" href="/cli/campaign" icon="list">
+    Monitor campaigns launched from scoped asset lists
+  </Card>
+</CardGroup>

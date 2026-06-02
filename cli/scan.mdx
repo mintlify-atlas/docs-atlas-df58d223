@@ -1,0 +1,232 @@
+---
+title: "pentestswarm scan — Launch the AI Pentest Swarm"
+sidebarTitle: "scan"
+description: "Deploy the AI agent swarm to autonomously pentest a target. Supports manual, bugbounty, asm, and ctf modes with live event streaming."
+---
+
+`pentestswarm scan` is the core command of Pentest Swarm AI. It deploys a coordinated swarm of AI agents against the specified target, running reconnaissance, vulnerability scanning, exploitation attempts, and report generation in a fully autonomous pipeline. The swarm works through a sequential five-phase runner by default, or the experimental stigmergic blackboard scheduler when `--swarm` is passed.
+
+<Warning>
+  You must have explicit written authorization to pentest any target. Unauthorized scanning is illegal in most jurisdictions. Run `pentestswarm scan` only against systems you own or have a signed engagement letter for.
+</Warning>
+
+## Synopsis
+
+```bash
+pentestswarm scan <target> [flags]
+```
+
+`<target>` is a domain name, IP address, or CIDR range (e.g. `example.com`, `10.0.0.1`, `10.0.0.0/24`). When `--scope` is omitted, the target itself becomes the scope — a conservative default that prevents accidentally reaching sibling domains.
+
+## Scan Modes
+
+| Mode | Description |
+|---|---|
+| `manual` | Default. General-purpose pentest, all techniques enabled. |
+| `bugbounty` | Bug-bounty optimized. Scope-enforced, dedup-ready output, publish threshold 0.5 (only confirmed findings). |
+| `asm` | Attack surface management. Continuous asset discovery, less aggressive exploitation. |
+| `ctf` | CTF-tuned heuristics. Prioritizes flag-capture patterns and common CTF vulnerability classes. |
+
+## Flags
+
+<ParamField path="target" type="string" required>
+  The domain, IP, or CIDR to pentest. Positional first argument.
+</ParamField>
+
+<ParamField query="--scope" type="string">
+  Comma-separated list of in-scope domains and CIDRs (e.g. `example.com,10.0.0.0/24`). Defaults to the target when omitted.
+</ParamField>
+
+<ParamField query="--objective" type="string" default="find all vulnerabilities">
+  Natural-language description of what the swarm should find. Passed verbatim to the orchestrator's system prompt.
+</ParamField>
+
+<ParamField query="--mode" type="string" default="manual">
+  Scan mode: `manual` | `bugbounty` | `asm` | `ctf`.
+</ParamField>
+
+<ParamField query="--provider" type="string">
+  Override the LLM provider: `claude` | `ollama` | `lmstudio`. Defaults to the value in `config.yaml`.
+</ParamField>
+
+<ParamField query="--dry-run" type="boolean" default="false">
+  Print the planned commands without executing any of them. No packets are sent, no exploitation occurs.
+</ParamField>
+
+<ParamField query="--output" type="string" default="./reports">
+  Directory where the finished report files are written.
+</ParamField>
+
+<ParamField query="--format" type="string" default="md">
+  Report output format: `md` | `html` | `json` | `sarif` | `all`.
+</ParamField>
+
+<ParamField query="--follow" type="boolean" default="false">
+  Stream live event output to the terminal. Enabled automatically when running in an interactive terminal.
+</ParamField>
+
+<ParamField query="--strict" type="boolean" default="false">
+  Abort on any LLM error instead of degrading to heuristic fallbacks. Useful for debugging.
+</ParamField>
+
+<ParamField query="--swarm" type="boolean" default="false">
+  Use the stigmergic blackboard scheduler (experimental). Agents deposit pheromones on the blackboard to guide each other. The default is the sequential five-phase runner.
+</ParamField>
+
+<ParamField query="--exploration-bias" type="string" default="med">
+  Swarm pheromone scaling: `low` (depth-first) | `med` | `high` (breadth-first). Only meaningful when `--swarm` is set.
+</ParamField>
+
+<ParamField query="--publish-unverified" type="boolean" default="false">
+  Include suspected-but-not-reproduced findings in the report (aggressive mode). Lowers the publish threshold from 0.5 to 0.1.
+</ParamField>
+
+<ParamField query="--estimate" type="boolean" default="false">
+  Print expected LLM spend in USD and exit without scanning. No network packets are sent. Works even without an API key configured.
+</ParamField>
+
+<ParamField query="--target-class" type="string" default="medium">
+  Sizing hint for the `--estimate` calculation: `small` (single subdomain, ≤20 endpoints) | `medium` (typical corporate site) | `large` (thousands of endpoints).
+</ParamField>
+
+<ParamField query="--safe-mode" type="boolean" default="false">
+  Cap request-per-second rate and forbid destructive techniques. Intended for programs that explicitly disallow automated scanning.
+</ParamField>
+
+<ParamField query="--assist" type="boolean" default="false">
+  Human-in-the-loop mode. The swarm pauses before every executed step and prompts `[y/N/a=approve-all]` on stderr.
+</ParamField>
+
+<ParamField query="--auth-token" type="string">
+  Authorization token forwarded to HTTP requests as a Bearer header (for authenticated scanning).
+</ParamField>
+
+### Global flags (from `pentestswarm --help`)
+
+<ParamField query="--config" type="string">
+  Path to config file. Defaults to `./config.yaml`.
+</ParamField>
+
+<ParamField query="--api" type="string" default="http://localhost:8080">
+  API server URL (used when `pentestswarm serve` is running separately).
+</ParamField>
+
+<ParamField query="--json" type="boolean" default="false">
+  Emit structured JSON output instead of human-readable text.
+</ParamField>
+
+<ParamField query="--quiet" type="boolean" default="false">
+  Suppress decorative output including the banner and event stream.
+</ParamField>
+
+<ParamField query="--verbose" type="boolean" default="false">
+  Enable debug-level logging.
+</ParamField>
+
+## Event output format
+
+When `--follow` is active (or the terminal is interactive), each agent event is printed to stdout:
+
+```
+  15:04:05 [think]  Planning reconnaissance strategy...
+  15:04:06 [>>]     Running subfinder on example.com
+  15:04:08 [<<]     subfinder: 14 subdomains discovered
+  15:04:09 [!]      SQL injection in /search?q= (CVSS 9.8)
+  15:04:10 [*]      Phase transition: recon → exploit
+  15:04:11 [>]      Running sqlmap --batch -u https://example.com/search
+  15:04:45 [ERR]    nuclei: template parse error for cve-2024-xxxx
+
+  [DONE]  Campaign complete.
+```
+
+| Tag | Color | Meaning |
+|---|---|---|
+| `[think]` | Cyan | Orchestrator reasoning step |
+| `[>>]` | Yellow | Tool invocation |
+| `[<<]` | Green | Tool result |
+| `[!]` | Red | Finding discovered |
+| `[*]` | Magenta | State change / phase transition |
+| `[>]` | Yellow | Step executed |
+| `[ERR]` | Red | Error event |
+| `[DONE]` | Green | Campaign milestone complete |
+
+## Cost estimation
+
+Pass `--estimate` before any real scan to preview expected LLM spend. No packets are sent.
+
+```bash
+pentestswarm scan example.com --estimate --target-class medium
+```
+
+Output:
+
+```
+  [estimate] target class: medium
+  [estimate] model:        claude-sonnet-4-6
+  [estimate] expected LLM spend: $0.24 – $1.20
+  (No packets sent. Remove --estimate to run the scan.)
+```
+
+Token ranges by class (calibrated against internal campaign logs):
+
+| Class | Input token range | Typical use case |
+|---|---|---|
+| `small` | 20k – 80k | Single subdomain, ≤20 endpoints |
+| `medium` | 80k – 400k | Corporate site, 100–500 endpoints |
+| `large` | 400k – 1.5M | Bug-bounty-scale, thousands of endpoints |
+
+## API key resolution
+
+The scan command resolves the API key in this order:
+
+1. `config.yaml` → `orchestrator.api_key`
+2. Environment variable `PENTESTSWARM_ORCHESTRATOR_API_KEY`
+3. Environment variable `ANTHROPIC_API_KEY`
+4. OS keychain entry (set by `pentestswarm init`)
+5. Interactive prompt (first-run escape hatch, interactive terminals only)
+
+## Examples
+
+```bash
+# Minimal — scan a domain, scope defaults to the target
+pentestswarm scan example.com
+
+# Explicit scope, follow live events
+pentestswarm scan example.com --scope example.com --follow
+
+# Bug-bounty mode with live streaming
+pentestswarm scan example.com --scope example.com --mode bugbounty --follow
+
+# CIDR range with a specific objective
+pentestswarm scan 10.0.0.0/24 --scope 10.0.0.0/24 --objective "find RCE"
+
+# Preview cost before scanning, no network traffic
+pentestswarm scan example.com --estimate --target-class large
+
+# Dry run — see the plan without executing
+pentestswarm scan example.com --scope example.com --dry-run
+
+# Stigmergic swarm scheduler, high exploration bias
+pentestswarm scan example.com --scope example.com --swarm --exploration-bias high
+
+# Human-in-the-loop: approve every step before execution
+pentestswarm scan example.com --scope example.com --assist
+
+# Quiet JSON output for CI pipelines
+pentestswarm scan example.com --scope example.com --format json --quiet --json
+```
+
+<CardGroup cols={2}>
+  <Card title="campaign" href="/cli/campaign" icon="list">
+    Monitor and manage running campaigns launched by `scan`
+  </Card>
+  <Card title="report" href="/cli/report" icon="file-lines">
+    Polish and quality-gate generated report drafts before submission
+  </Card>
+  <Card title="playbook" href="/cli/playbook" icon="book">
+    Run structured community attack playbooks instead of freestyle scanning
+  </Card>
+  <Card title="doctor" href="/cli/doctor" icon="stethoscope">
+    Verify all dependencies and security tools are installed correctly
+  </Card>
+</CardGroup>

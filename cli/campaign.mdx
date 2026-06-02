@@ -1,0 +1,168 @@
+---
+title: "pentestswarm campaign — Manage Pentest Campaigns"
+sidebarTitle: "campaign"
+description: "List, inspect, watch, stop, and explore penetration testing campaigns launched by pentestswarm scan. Includes a live bubbletea TUI dashboard."
+---
+
+`pentestswarm campaign` is a family of subcommands for managing the lifecycle of campaigns that were started with `pentestswarm scan`. A campaign is the central unit of work in Pentest Swarm AI — it tracks the target, scope, phase progression, agent events, and discovered findings. You can have multiple campaigns running simultaneously (each in their own process), and inspect any of them by ID.
+
+## Synopsis
+
+```bash
+pentestswarm campaign <subcommand> [args] [flags]
+```
+
+## Subcommands
+
+### `campaign list`
+
+Print a table of all campaigns known to the API server, including their status and finding count.
+
+```bash
+pentestswarm campaign list
+```
+
+**Example output:**
+
+```
+ID                                   STATUS       TARGET              FINDINGS
+───────────────────────────────────────────────────────────────────────────────
+abc-123-def-456                      running      example.com         12
+789-ghi-jkl-012                      complete     10.0.0.0/24         31
+```
+
+When no campaigns exist yet, the command prints a hint to launch your first scan:
+
+```
+  (no campaigns yet — run: pentestswarm scan <target> --scope <scope>)
+```
+
+---
+
+### `campaign status <id>`
+
+Show a detailed snapshot of a single campaign by its UUID.
+
+```bash
+pentestswarm campaign status abc-123
+```
+
+**Example output:**
+
+```
+* Campaign: abc-123-def-456-789
+  Status:  running
+  Target:  example.com
+```
+
+<Note>
+  The `status` command reads from the in-memory API server. Run `pentestswarm serve` (or use the embedded server started by `scan`) to ensure campaign state is accessible.
+</Note>
+
+---
+
+### `campaign watch <id>`
+
+Open a full-screen interactive TUI (terminal user interface) dashboard powered by [Bubbletea](https://github.com/charmbracelet/bubbletea). The dashboard shows all agents working simultaneously, live findings as they are discovered, attack paths being constructed, and agent reasoning steps — all in a multi-panel layout with `AltScreen` mode so it does not interfere with your scrollback buffer.
+
+```bash
+pentestswarm campaign watch abc-123
+```
+
+**Dashboard panels:**
+
+| Panel | Content |
+|---|---|
+| Agent activity | Per-agent thought stream and tool calls |
+| Findings | Findings as they are discovered, color-coded by severity |
+| Attack paths | Chains of exploitation steps being attempted |
+| Event log | Raw timestamped event feed |
+
+The TUI subscribes to the campaign's WebSocket endpoint (`/api/v1/campaigns/:id/ws`) in a production setup, receiving events in real time. Press `q` or `Ctrl-C` to exit the dashboard without stopping the campaign.
+
+**Demo events rendered in the TUI:**
+
+```
+  [*]  Campaign initialized
+  [think]  Planning reconnaissance strategy...
+  [>>]  Running subfinder, httpx, nuclei, naabu
+```
+
+---
+
+### `campaign stop <id>`
+
+Send an emergency stop signal to a running campaign. The swarm's goroutines receive a context cancellation, cleanup actions are executed, and the campaign status transitions to `aborted`.
+
+```bash
+pentestswarm campaign stop abc-123
+```
+
+**Example output:**
+
+```
+* Stopping campaign abc-123...
+* Campaign stopped. Cleanup actions executed.
+```
+
+<Warning>
+  Stopping a campaign mid-exploit may leave incomplete attack state on the target. Always review any partial findings in the report directory before stopping.
+</Warning>
+
+---
+
+### `campaign explore <id>`
+
+Launch an interactive Bubbletea attack-surface explorer that lets you browse discovered subdomains, resolved hostnames, open ports, detected services, and findings from a completed or running campaign.
+
+```bash
+pentestswarm campaign explore abc-123
+```
+
+<Note>
+  The `explore` TUI requires at least the recon phase to have completed. Run it after `campaign watch` shows the reconnaissance phase finishing.
+</Note>
+
+## Examples
+
+```bash
+# List all campaigns
+pentestswarm campaign list
+
+# Check the status of a specific campaign
+pentestswarm campaign status 550e8400-e29b-41d4-a716-446655440000
+
+# Open the live TUI dashboard
+pentestswarm campaign watch 550e8400-e29b-41d4-a716-446655440000
+
+# Emergency stop
+pentestswarm campaign stop 550e8400-e29b-41d4-a716-446655440000
+
+# Explore the attack surface interactively after recon completes
+pentestswarm campaign explore 550e8400-e29b-41d4-a716-446655440000
+```
+
+## Campaign lifecycle
+
+```
+planned → initializing → recon → exploit → report → complete
+                                                   ↘ aborted (on stop)
+                                                   ↘ failed  (on error)
+```
+
+Campaigns are created by `pentestswarm scan` (or `POST /api/v1/campaigns` via the REST API) and transition through phases driven by the engine runner. The `campaign watch` TUI reflects each state transition as a `[*]` event.
+
+<CardGroup cols={2}>
+  <Card title="scan" href="/cli/scan" icon="radar">
+    Launch a new campaign with the AI swarm
+  </Card>
+  <Card title="serve" href="/cli/serve" icon="server">
+    Start the API server that backs campaign state and the WebSocket feed
+  </Card>
+  <Card title="report" href="/cli/report" icon="file-lines">
+    Polish and quality-gate finished campaign reports
+  </Card>
+  <Card title="playbook" href="/cli/playbook" icon="book">
+    Run structured attack playbooks as an alternative to freestyle campaigns
+  </Card>
+</CardGroup>
